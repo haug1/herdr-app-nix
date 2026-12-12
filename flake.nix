@@ -1,7 +1,7 @@
 {
   description = "Herdr desktop app and Herdr Core for x86-64 Linux";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0";
 
   outputs =
     { nixpkgs, ... }:

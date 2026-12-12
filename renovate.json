@@ -6,10 +6,7 @@
   "platformAutomerge": false,
   "automergeStrategy": "rebase",
   "nix": {
-    "enabled": true
-  },
-  "lockFileMaintenance": {
-    "enabled": true
+    "enabled": false
   },
   "customDatasources": {
     "herdr": {
