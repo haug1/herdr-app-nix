@@ -1,0 +1,75 @@
+name: Update Nixpkgs
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+concurrency: update-nixpkgs
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.update.outputs.pull-request-number }}
+      revision: ${{ steps.head.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+        id: update
+        with:
+          inputs: nixpkgs
+          branch: automation/nixpkgs
+          commit-msg: 'chore(deps): update stable Nixpkgs'
+          pr-title: 'chore(deps): update stable Nixpkgs'
+          pr-body: |
+            The [update workflow](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) builds and smoke-tests this revision before merging it.
+
+            ```
+            {{ env.GIT_COMMIT_MESSAGE }}
+            ```
+      - name: Identify the update to test
+        id: head
+        if: steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.update.outputs.pull-request-number }}
+        run: |
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: update
+    if: needs.update.outputs.revision
+    uses: ./.github/workflows/build.yml
+    with:
+      revision: ${{ needs.update.outputs.revision }}
+
+  merge:
+    needs: [update, check]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge the tested revision and publish from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.update.outputs.pr }}
+          REVISION: ${{ needs.update.outputs.revision }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --rebase --match-head-commit "$REVISION"
+          # Pushes made with GITHUB_TOKEN do not trigger the normal cache workflow.
+          gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref main

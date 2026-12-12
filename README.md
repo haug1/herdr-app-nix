@@ -12,7 +12,13 @@ Use `nix profile add .` to install the desktop package. Use `nix run .#herdr-cor
 
 For NixOS or Home Manager, add this flake as an input named `herdr-app` and include `inputs.herdr-app.packages.${pkgs.stdenv.hostPlatform.system}.default` in `environment.systemPackages` or `home.packages`.
 
-Renovate opens pull requests that update the Herdr releases and their matching x86-64 archive checksums together. It also maintains `flake.lock` and the GitHub Actions pins. Renovate merges its pull requests after CI passes. To update a release by hand, change its version and checksum in `herdr-app.nix` or `herdr-core.nix`, then run `nix build .#herdr-app .#herdr-core`. [Desktop release manifest](https://releases.herdr.dev/app/latest.json) · [Core release manifest](https://releases.herdr.dev/core/latest.json)
+## Dependency updates
+
+Renovate updates the Herdr releases with their matching x86-64 archive checksums and maintains the GitHub Actions pins. It merges its pull requests after CI passes. To update a release by hand, change its version and checksum in `herdr-app.nix` or `herdr-core.nix`, then run `nix build .#herdr-app .#herdr-core`. [Desktop release manifest](https://releases.herdr.dev/app/latest.json) · [Core release manifest](https://releases.herdr.dev/core/latest.json)
+
+The flake tracks [FlakeHub’s latest stable Nixpkgs](https://docs.determinate.systems/flakehub/concepts/semver/) and pins the exact revision in `flake.lock`. Every Monday at 05:17 UTC, **Update Nixpkgs** opens or refreshes a pull request when the pin changes, including across stable releases. It builds and smoke-tests the update before merging and starting the cache build. If a check fails or `main` advances, review the open PR and rerun **Update Nixpkgs** from the Actions tab.
+
+The workflow uses the built-in GitHub token and requires **Allow GitHub Actions to create and approve pull requests** in the repository’s Actions settings. To refresh the pin locally, run `nix flake update nixpkgs` followed by `nix flake check`.
 
 ## Binary cache
 
